@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shrinkwrap – fit any video under a size limit</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2ef;--ink:#13211e;--mut:#55655f;--card:#fff;--line:#cbd6d0;--acc:#0f766e;--accfg:#fff;--hi:#e0a800;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1816;--ink:#e7efec;--mut:#9fb2ab;--card:#16241f;--line:#2b3d36;--acc:#34d1bf;--accfg:#06201c;--hi:#f2c230}}
+:root[data-theme="dark"]{--bg:#0e1816;--ink:#e7efec;--mut:#9fb2ab;--card:#16241f;--line:#2b3d36;--acc:#34d1bf;--accfg:#06201c;--hi:#f2c230}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(40px,11vw,68px);line-height:.95;margin:0 0 12px;font-weight:800;letter-spacing:-.03em}
+.lede{color:var(--mut);margin:0 0 26px;max-width:46ch}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:34px 18px;text-align:center;background:var(--card);cursor:pointer}
+.drop.over,.drop:focus-within{border-color:var(--acc)}
+.drop b{display:block;font-size:20px}.drop span{color:var(--mut);font-size:14px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.panel[hidden],[hidden]{display:none!important}
+.name{font-weight:600;overflow-wrap:anywhere}.meta{color:var(--mut);font-size:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,select,input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 13px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);flex:1;min-width:130px}
+label.f select,label.f input{color:var(--ink);width:100%}
+.size{display:flex;gap:8px}.size input{flex:1;min-width:0}
+.est{font-size:15px;margin:14px 0;padding:10px 12px;border-left:4px solid var(--hi);background:var(--bg)}
+.go{width:100%;background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600;padding:13px;font-size:17px;cursor:pointer}
+.go:disabled{opacity:.5}
+.bar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.res{font-size:20px;font-weight:600;margin:0 0 4px}
+.dl{display:inline-block;margin-top:12px;background:var(--acc);color:var(--accfg);text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600}
+.err{color:#b42318;margin-top:12px}@media (prefers-color-scheme:dark){.err{color:#ff8a7a}}
+.note{color:var(--mut);font-size:13px;margin-top:22px}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+</style></head>
+<body><main>
+<h1>Shrinkwrap</h1>
+<p class="lede">Fit a video under a size limit. It’s compressed inside your browser, so the file never leaves your device.</p>
+<label class="drop" id="drop"><b>Drop a video here</b><span>or tap to choose a file (MP4, MOV, WebM, MKV)</span><input id="file" type="file" accept="video/*"></label>
+<div class="err" id="err" role="alert" hidden></div>
+
+<section class="panel" id="setup" hidden>
+  <div class="name" id="fname"></div><div class="meta" id="fmeta"></div>
+  <div class="row" id="presets" role="group" aria-label="Target size">
+    <button data-mb="16">WhatsApp 16 MB</button><button data-mb="25">Email 25 MB</button><button data-mb="100">Slack 100 MB</button>
+  </div>
+  <div class="row">
+    <label class="f">Target<span class="size"><input id="val" type="number" min="1" step="any" value="16"><select id="unit" aria-label="Unit"><option>MB</option><option>kbps</option></select></span></label>
+    <label class="f">Resolution<select id="res"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label>
+    <label class="f">Codec<select id="codec"><option value="avc">H.264 – plays everywhere</option><option value="hevc">H.265 – smaller, newer devices</option></select></label>
+  </div>
+  <div class="est" id="est"></div>
+  <button class="go" id="go">Compress video</button>
+</section>
+
+<section class="panel" id="prog" hidden>
+  <div id="ptxt">Preparing…</div><div class="bar"><i id="pbar"></i></div>
+  <button id="cancel">Cancel</button>
+</section>
+
+<section class="panel" id="done" hidden>
+  <p class="res" id="rtxt"></p><div class="meta" id="rsub"></div>
+  <a class="dl" id="dl" download>Download MP4</a>
+  <div class="row"><button id="again">Compress another video</button></div>
+</section>
+<p class="note">Needs a browser with WebCodecs (Chrome or Edge on desktop works best). Output is always MP4. Long or 4K clips take a while because every frame is re-encoded on your device.</p>
+</main>
+<script src="vendor/mp4-muxer.js"></script>
+<script>
+const $=s=>document.querySelector(s),FPS=30;
+let file,vid,url,meta,stop=false,outUrl;
+const mb=n=>(n/1e6).toFixed(n<1e7?2:1)+' MB';
+const show=(id,on)=>$(id).hidden=!on;
+function fail(m){$('#err').textContent=m;show('#err',!!m)}
+if(!window.VideoEncoder||!window.AudioEncoder)fail('This browser doesn’t support WebCodecs. Open this page in Chrome or Edge on a desktop computer.');
+
+function load(f){
+  if(!f)return;fail('');file=f;url&&URL.revokeObjectURL(url);url=URL.createObjectURL(f);
+  vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.preload='auto';
+  vid.onerror=()=>fail('Your browser can’t read this file as video. Try an MP4 or WebM.');
+  vid.onloadedmetadata=()=>{
+    if(!isFinite(vid.duration)||!vid.videoWidth)return fail('Couldn’t read this video’s length or size.');
+    meta={dur:vid.duration,w:vid.videoWidth,h:vid.videoHeight};
+    $('#fname').textContent=f.name;
+    $('#fmeta').textContent=`${Math.round(meta.dur)} s · ${meta.w}×${meta.h} · ${mb(f.size)}`;
+    show('#setup',true);show('#done',false);show('#drop',false);plan();
+  };
+  vid.src=url;
+}
+function plan(){
+  const target=+$('#val').value||0,unit=$('#unit').value,rh=+$('#res').value;
+  const H=Math.round(Math.min(meta.h,rh||meta.h)/2)*2,W=Math.round(meta.w*H/meta.h/2)*2;
+  const audio=128e3;
+  let vb=unit==='MB'?target*1e6*8*.97/meta.dur-audio:target*1000;
+  vb=Math.max(50e3,Math.min(vb,file.size*8/meta.dur));
+  const est=(vb+audio)*meta.dur/8;
+  $('#est').textContent=`About ${mb(est)} at ${Math.round(vb/1000)} kbps video, ${W}×${H}.`+(vb<1e6&&H>720?' That’s low for this resolution; 720p will look cleaner.':'');
+  return{vb,W,H};
+}
+async function run(){
+  const{vb,W,H}=plan(),codec=$('#codec').value;stop=false;fail('');
+  show('#setup',false);show('#prog',true);
+  const bar=(p,t)=>{$('#pbar').style.width=p+'%';$('#ptxt').textContent=t};
+  let err=null;
+  try{
+    const vcodec=codec==='hevc'?'hvc1.1.6.L93.B0':(W*H>2073600?'avc1.640033':'avc1.640028');
+    const cfg={codec:vcodec,width:W,height:H,bitrate:Math.round(vb),framerate:FPS};
+    if(!(await VideoEncoder.isConfigSupported(cfg)).supported)throw Error(`This browser can’t encode ${codec==='hevc'?'H.265':'H.264'} at ${W}×${H}. Pick H.264 or a lower resolution.`);
+    bar(0,'Reading audio…');
+    let ab=null;
+    try{const ac=new AudioContext();ab=await ac.decodeAudioData(await file.arrayBuffer());ac.close();}catch(e){}
+    const ach=ab?Math.min(2,ab.numberOfChannels):0;
+    const acfg=ab&&{codec:'mp4a.40.2',sampleRate:ab.sampleRate,numberOfChannels:ach,bitrate:128000};
+    if(ab&&!(await AudioEncoder.isConfigSupported(acfg)).supported)ab=null;
+    const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec,width:W,height:H},...(ab&&{audio:{codec:'aac',sampleRate:ab.sampleRate,numberOfChannels:ach}}),fastStart:'in-memory'});
+    if(ab){
+      const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>err=e});ae.configure(acfg);
+      const N=4096;
+      for(let o=0;o<ab.length;o+=N){
+        const n=Math.min(N,ab.length-o),d=new Float32Array(n*ach);
+        for(let c=0;c<ach;c++)d.set(ab.getChannelData(c).subarray(o,o+n),c*n);
+        const a=new AudioData({format:'f32-planar',sampleRate:ab.sampleRate,numberOfFrames:n,numberOfChannels:ach,timestamp:Math.round(o/ab.sampleRate*1e6),data:d});
+        ae.encode(a);a.close();
+        if(ae.encodeQueueSize>40)await new Promise(r=>setTimeout(r,5));
+      }
+      await ae.flush();ae.close();
+    }
+    const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>err=e});ve.configure(cfg);
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d'),total=Math.max(1,Math.floor(meta.dur*FPS)),t0=performance.now();
+    for(let i=0;i<total;i++){
+      if(stop)throw Error('cancelled');if(err)throw err;
+      const seeked=new Promise(r=>vid.addEventListener('seeked',r,{once:true}));
+      vid.currentTime=Math.min(i/FPS+1e-4,meta.dur);await seeked;
+      cx.drawImage(vid,0,0,W,H);
+      const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
+      ve.encode(f,{keyFrame:i%90===0});f.close();
+      while(ve.encodeQueueSize>6)await new Promise(r=>setTimeout(r,5));
+      if(i%5===0){const p=i/total,left=(performance.now()-t0)/Math.max(p,.01)*(1-p)/1000;bar(Math.round(p*100),`Compressing… ${Math.round(p*100)}% · about ${Math.ceil(left)} s left`)}
+    }
+    await ve.flush();ve.close();mux.finalize();
+    const blob=new Blob([mux.target.buffer],{type:'video/mp4'});
+    outUrl&&URL.revokeObjectURL(outUrl);outUrl=URL.createObjectURL(blob);
+    $('#dl').href=outUrl;$('#dl').download=file.name.replace(/\.[^.]+$/,'')+'-compressed.mp4';
+    const pct=Math.round((1-blob.size/file.size)*100);
+    $('#rtxt').textContent=`${mb(file.size)} → ${mb(blob.size)}`;
+    $('#rsub').textContent=(pct>0?`${pct}% smaller. `:'This came out larger than the original; try a lower target or resolution. ')+(ab?'':'No audio track was kept.');
+    show('#prog',false);show('#done',true);
+  }catch(e){
+    show('#prog',false);show('#setup',true);
+    if(e.message!=='cancelled')fail(e.message||String(e));
+  }
+}
+$('#file').onchange=e=>load(e.target.files[0]);
+const dz=$('#drop');
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])};
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#presets button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('#val').value=b.dataset.mb;$('#unit').value='MB';plan();
+});
+['#val','#unit','#res'].forEach(s=>$(s).oninput=()=>{document.querySelectorAll('#presets button').forEach(x=>x.removeAttribute('aria-pressed'));plan()});
+$('#go').onclick=run;$('#cancel').onclick=()=>stop=true;
+$('#again').onclick=()=>{show('#done',false);show('#setup',false);show('#drop',true);$('#file').value=''};
+</script></body></html>
